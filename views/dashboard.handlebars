@@ -1,0 +1,45 @@
+<h1>Daily War: {{today}}</h1>
+
+<div class="war-report">
+    <div class="stat-box">
+        <div class="stat-value">{{stats.days_remaining}}</div>
+        <div class="stat-label">Days Remaining</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-value">{{stats.compliance_30_day}}%</div>
+        <div class="stat-label">30-Day Compliance</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-value">{{stats.current_streak}}</div>
+        <div class="stat-label">Current Streak</div>
+    </div>
+</div>
+{{#each habits as |habit|}}
+    <div class="habit" data-habit-id="{{habit.habit_id}}">
+        
+        {{#if (eq habit.type "boolean")}}
+            <div class="habit-bool">
+                <h3>{{habit.name}}</h3>
+                <span class="status {{#if habit.completed}}done{{else}}pending{{/if}}">
+                    {{#if habit.completed}}
+                        DONE
+                    {{else}}
+                        PENDING
+                    {{/if}}
+                </span>
+                <button class="btn-toggle" data-completed="{{#if habit.completed}}true{{else}}false{{/if}}">
+                    {{#if habit.completed}}Mark Pending{{else}}Mark Done{{/if}}
+                </button>
+            </div>
+        {{/if}}
+
+        {{#if (eq habit.type "value")}}
+            <div class="habit-value">
+                <h3>{{habit.name}} ({{habit.unit}})</h3>
+                <input type="number" value="{{habit.logged_value}}" placeholder="Log your {{habit.unit}}">
+                <button class="btn-log-value">Log</button>
+            </div>
+        {{/if}}
+
+    </div>
+{{/each}}
