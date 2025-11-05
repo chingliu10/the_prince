@@ -4,19 +4,25 @@
     <title>Mastery OS</title>
     
     <style>
-        /* Coinbase-inspired colors */
+        /* Coinbase Official Color Palette */
         :root {
-            --color-bg: #0d1117;         /* Dark background */
-            --color-surface: #161b22;   /* Slightly lighter surface */
-            --color-border: #30363d;    /* Border color */
-            --color-primary: #007bff;   /* Coinbase Blue */
-            --color-text: #c9d1d9;       /* Light text */
-            --color-text-dim: #8b949e;   /* Dimmer text */
-            --color-success: #28a745;   /* Green */
-            --color-pending: #ffc107;   /* Yellow */
+            --coinbase-blue: #0052FF;
+            --coinbase-blue-dark: #0045D8;
+            --coinbase-blue-light: #1A6EFF;
+            --coinbase-background: #F5F8FA;
+            --coinbase-surface: #FFFFFF;
+            --coinbase-border: #E6EBF0;
+            --coinbase-text: #050F19;
+            --coinbase-text-secondary: #5B6876;
+            --coinbase-success: #05B169;
+            --coinbase-success-light: #E6F9F2;
+            --coinbase-warning: #F4B731;
+            --coinbase-warning-light: #FFF9E6;
+            --coinbase-dark-bg: #0A1929;
+            --coinbase-dark-surface: #132337;
+            --coinbase-dark-border: #1E3A52;
         }
 
-        /* Basic Reset */
         * {
             margin: 0;
             padding: 0;
@@ -24,106 +30,403 @@
         }
 
         body {
-            background-color: var(--color-bg);
-            color: var(--color-text);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--coinbase-background);
+            color: var(--coinbase-text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             line-height: 1.5;
+            height: 100vh;
+            overflow: hidden;
         }
 
         .container {
-            max-width: 700px;
-            margin: 40px auto;
-            padding: 20px;
+            height: 100vh;
+            display: grid;
+            grid-template-rows: auto 1fr;
+            overflow: hidden;
+        }
+
+        /* Header - Compact */
+        .header {
+            background: var(--coinbase-surface);
+            border-bottom: 1px solid var(--coinbase-border);
+            padding: 16px 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
         }
 
         h1 {
-            font-size: 2rem;
+            font-size: 1.5rem;
             font-weight: 600;
-            margin-bottom: 30px;
-            color: #fff;
-        }
-        
-        h3 {
-            font-size: 1.1rem;
-            font-weight: 500;
-            color: #fff;
+            color: var(--coinbase-blue);
+            margin: 0;
+            letter-spacing: -0.3px;
         }
 
-        /* Habit Block */
-        .habit {
-            background: var(--color-surface);
-            border: 1px solid var(--color-border);
+        .mission-subtitle {
+            font-size: 0.813rem;
+            color: var(--coinbase-text-secondary);
+            margin-top: 2px;
+        }
+
+        /* Main Content Area - Scrollable */
+        .main-content {
+            overflow-y: auto;
+            padding: 20px 24px;
+        }
+
+        /* Stats Grid - Horizontal Layout */
+        .war-report {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: var(--coinbase-surface);
+            border: 1px solid var(--coinbase-border);
+            border-radius: 12px;
             padding: 20px;
-            margin-bottom: 16px;
-            border-radius: 8px;
+            text-align: center;
+            transition: all 0.2s ease;
+            position: relative;
         }
 
-        /* --- Boolean (Yes/No) Habit --- */
+        .stat-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--coinbase-blue);
+            border-radius: 12px 12px 0 0;
+        }
+
+        .stat-box:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 82, 255, 0.1);
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--coinbase-blue);
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+
+        .stat-label {
+            font-size: 0.813rem;
+            color: var(--coinbase-text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        /* Two Column Layout for Weekly Progress + Daily Habits */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 20px;
+            height: calc(100vh - 220px);
+        }
+
+        /* Weekly Progress - Left Sidebar */
+        .weekly-progress {
+            background: var(--coinbase-surface);
+            border: 1px solid var(--coinbase-border);
+            border-radius: 12px;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .weekly-progress h2 {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: var(--coinbase-text);
+            margin: 0 0 16px 0;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--coinbase-blue);
+        }
+
+        .progress-item {
+            margin-bottom: 16px;
+        }
+
+        .progress-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.875rem;
+            margin-bottom: 8px;
+        }
+
+        .progress-label-name {
+            color: var(--coinbase-text);
+            font-weight: 500;
+        }
+
+        .progress-label-stats {
+            color: var(--coinbase-text-secondary);
+            font-size: 0.813rem;
+            font-weight: 600;
+        }
+
+        .progress-bar-bg {
+            width: 100%;
+            height: 8px;
+            background: var(--coinbase-border);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fg {
+            height: 100%;
+            background: var(--coinbase-blue);
+            border-radius: 10px;
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Daily Habits - Right Main Area */
+        .habits-section {
+            background: var(--coinbase-surface);
+            border: 1px solid var(--coinbase-border);
+            border-radius: 12px;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .habits-section h2 {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: var(--coinbase-text);
+            margin: 0 0 16px 0;
+            padding-bottom: 12px;
+            border-bottom: 2px solid var(--coinbase-blue);
+        }
+
+        .habits-grid {
+            display: grid;
+            gap: 12px;
+        }
+
+        .habit {
+            background: var(--coinbase-background);
+            border: 1px solid var(--coinbase-border);
+            border-radius: 10px;
+            padding: 16px;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .habit:hover {
+            border-color: var(--coinbase-blue);
+            box-shadow: 0 2px 8px rgba(0, 82, 255, 0.08);
+        }
+
+        .habit[data-completed="true"] {
+            background: var(--coinbase-success-light);
+            border-color: var(--coinbase-success);
+        }
+
+        .habit[data-completed="true"]::before {
+            content: '✓';
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 24px;
+            height: 24px;
+            background: var(--coinbase-success);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.75rem;
+        }
+
+        /* Boolean Habits */
         .habit-bool {
             display: flex;
             justify-content: space-between;
             align-items: center;
-        }
-        
-        .status {
-            font-weight: 600;
-            font-size: 0.9rem;
-        }
-        .status.pending { color: var(--color-pending); }
-        .status.done { color: var(--color-success); }
-
-        /* --- Value (Number) Habit --- */
-        .habit-value {
-            display: flex;
-            flex-direction: column;
             gap: 12px;
         }
 
-        /* --- Buttons & Inputs --- */
-        button {
-            background: var(--color-primary);
-            color: #fff;
+        .habit-bool h3 {
+            font-size: 1rem;
             font-weight: 600;
-            border: none;
-            padding: 10px 16px;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-        
-        button:hover {
-            background-color: #0056b3;
-        }
-        
-        /* Mark Pending / Done button */
-        .btn-toggle[data-completed="true"] {
-            background: var(--color-surface);
-            color: var(--color-text-dim);
-            border: 1px solid var(--color-border);
-        }
-        .btn-toggle[data-completed="true"]:hover {
-            background: var(--color-border);
+            color: var(--coinbase-text);
+            flex: 1;
         }
 
-        input[type="number"] {
-            padding: 10px;
-            background: var(--color-bg);
-            color: var(--color-text);
-            border: 1px solid var(--color-border);
-            border-radius: 6px;
-            font-size: 1rem;
+        .status {
+            font-weight: 600;
+            font-size: 0.688rem;
+            padding: 4px 10px;
+            border-radius: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
+
+        .status.pending {
+            background: var(--coinbase-warning-light);
+            color: #9A6E00;
+        }
+
+        .status.done {
+            background: var(--coinbase-success-light);
+            color: var(--coinbase-success);
+        }
+
+        /* Value Habits */
+        .habit-value {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .habit-value h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--coinbase-text);
+            flex: 0 0 200px;
+        }
+
+        .value-input-group {
+            display: flex;
+            gap: 8px;
+            flex: 1;
+        }
+
+        /* Buttons - Coinbase Style */
+        button {
+            background: var(--coinbase-blue);
+            color: white;
+            font-weight: 600;
+            font-size: 0.875rem;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            background: var(--coinbase-blue-dark);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 82, 255, 0.25);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .btn-toggle[data-completed="true"] {
+            background: var(--coinbase-border);
+            color: var(--coinbase-text-secondary);
+        }
+
+        .btn-toggle[data-completed="true"]:hover {
+            background: #D1D9E0;
+        }
+
+        /* Inputs - Coinbase Style */
+        input[type="number"] {
+            flex: 1;
+            padding: 10px 12px;
+            background: white;
+            color: var(--coinbase-text);
+            border: 1px solid var(--coinbase-border);
+            border-radius: 8px;
+            font-size: 0.938rem;
+            transition: all 0.2s ease;
+        }
+
         input[type="number"]:focus {
             outline: none;
-            border-color: var(--color-primary);
-            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.2);
+            border-color: var(--coinbase-blue);
+            box-shadow: 0 0 0 3px rgba(0, 82, 255, 0.1);
         }
 
-        /* Value habit log button */
-        .btn-log-value {
-            align-self: flex-start; /* Don't stretch */
+        input[type="number"]::placeholder {
+            color: var(--coinbase-text-secondary);
         }
 
+        /* Custom Scrollbar */
+        .main-content::-webkit-scrollbar,
+        .weekly-progress::-webkit-scrollbar,
+        .habits-section::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .main-content::-webkit-scrollbar-track,
+        .weekly-progress::-webkit-scrollbar-track,
+        .habits-section::-webkit-scrollbar-track {
+            background: var(--coinbase-background);
+        }
+
+        .main-content::-webkit-scrollbar-thumb,
+        .weekly-progress::-webkit-scrollbar-thumb,
+        .habits-section::-webkit-scrollbar-thumb {
+            background: var(--coinbase-border);
+            border-radius: 4px;
+        }
+
+        .main-content::-webkit-scrollbar-thumb:hover,
+        .weekly-progress::-webkit-scrollbar-thumb:hover,
+        .habits-section::-webkit-scrollbar-thumb:hover {
+            background: var(--coinbase-text-secondary);
+        }
+
+        /* Responsive - Stack on smaller screens */
+        @media (max-width: 1024px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+
+            .weekly-progress {
+                max-height: 400px;
+            }
+
+            .habits-section {
+                min-height: 500px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .war-report {
+                grid-template-columns: 1fr;
+            }
+
+            .habit-bool {
+                flex-wrap: wrap;
+            }
+
+            .habit-value {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .habit-value h3 {
+                flex: none;
+            }
+
+            .value-input-group {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
     </style>
 </head>
 <body>

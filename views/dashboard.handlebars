@@ -1,45 +1,68 @@
-<h1>Daily War: {{today}}</h1>
+<div class="header">
+    <h1>The Prince: {{#if viewingDate}}{{viewingDate}}{{else}}{{today}}{{/if}}</h1>
+    <p class="mission-subtitle">1000-Day Transformation Mission</p>
+</div>
 
-<div class="war-report">
-    <div class="stat-box">
-        <div class="stat-value">{{stats.days_remaining}}</div>
-        <div class="stat-label">Days Remaining</div>
+<div class="main-content">
+    <div class="war-report">
+        <div class="stat-box">
+            <div class="stat-value">{{stats.days_remaining}}</div>
+            <div class="stat-label">Days Remaining</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value">{{stats.compliance_30_day}}%</div>
+            <div class="stat-label">30-Day Compliance</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value">{{stats.current_streak}}</div>
+            <div class="stat-label">Current Streak</div>
+        </div>
     </div>
-    <div class="stat-box">
-        <div class="stat-value">{{stats.compliance_30_day}}%</div>
-        <div class="stat-label">30-Day Compliance</div>
-    </div>
-    <div class="stat-box">
-        <div class="stat-value">{{stats.current_streak}}</div>
-        <div class="stat-label">Current Streak</div>
+
+    <div class="content-grid">
+        <div class="weekly-progress">
+            <h2>Weekly Progress ({{weeklyProgress.total}}%)</h2>
+            {{#each weeklyProgress.habits}}
+            <div class="progress-item">
+                <div class="progress-label">
+                    <span class="progress-label-name">{{this.name}}</span>
+                    <span class="progress-label-stats">{{this.actual}}/{{this.goal}}</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fg" style="width: {{this.percent}}%"></div>
+                </div>
+            </div>
+            {{/each}}
+        </div>
+
+        <div class="habits-section">
+            <h2>Daily Habits</h2>
+            <div class="habits-grid">
+                {{#each habits as |habit|}}
+                    <div class="habit" data-habit-id="{{habit.habit_id}}" data-completed="{{#if habit.completed}}true{{else}}false{{/if}}">
+                        {{#if (eq habit.type "boolean")}}
+                            <div class="habit-bool">
+                                <h3>{{habit.name}}</h3>
+                                <span class="status {{#if habit.completed}}done{{else}}pending{{/if}}">
+                                    {{#if habit.completed}}DONE{{else}}PENDING{{/if}}
+                                </span>
+                                <button class="btn-toggle" data-completed="{{#if habit.completed}}true{{else}}false{{/if}}">
+                                    {{#if habit.completed}}Undo{{else}}Complete{{/if}}
+                                </button>
+                            </div>
+                        {{/if}}
+                        {{#if (eq habit.type "value")}}
+                            <div class="habit-value">
+                                <h3>{{habit.name}} ({{habit.unit}})</h3>
+                                <div class="value-input-group">
+                                    <input type="number" value="{{habit.logged_value}}" placeholder="Enter {{habit.unit}}" step="0.1">
+                                    <button class="btn-log-value">Log</button>
+                                </div>
+                            </div>
+                        {{/if}}
+                    </div>
+                {{/each}}
+            </div>
+        </div>
     </div>
 </div>
-{{#each habits as |habit|}}
-    <div class="habit" data-habit-id="{{habit.habit_id}}">
-        
-        {{#if (eq habit.type "boolean")}}
-            <div class="habit-bool">
-                <h3>{{habit.name}}</h3>
-                <span class="status {{#if habit.completed}}done{{else}}pending{{/if}}">
-                    {{#if habit.completed}}
-                        DONE
-                    {{else}}
-                        PENDING
-                    {{/if}}
-                </span>
-                <button class="btn-toggle" data-completed="{{#if habit.completed}}true{{else}}false{{/if}}">
-                    {{#if habit.completed}}Mark Pending{{else}}Mark Done{{/if}}
-                </button>
-            </div>
-        {{/if}}
-
-        {{#if (eq habit.type "value")}}
-            <div class="habit-value">
-                <h3>{{habit.name}} ({{habit.unit}})</h3>
-                <input type="number" value="{{habit.logged_value}}" placeholder="Log your {{habit.unit}}">
-                <button class="btn-log-value">Log</button>
-            </div>
-        {{/if}}
-
-    </div>
-{{/each}}
