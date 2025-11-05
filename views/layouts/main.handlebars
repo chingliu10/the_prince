@@ -427,10 +427,93 @@
                 width: 100%;
             }
         }
+
+        /*****head map on mission blade templetate****/
+
+        /* ... add these inside your <style> tag ... */
+
+/* --- Mission Heatmap Page --- */
+.mission-heatmap {
+    display: grid;
+    /* We'll aim for ~35 columns */
+    grid-template-columns: repeat(auto-fill, minmax(20px, 1fr));
+    gap: 4px;
+    background: var(--coinbase-surface);
+    border: 1px solid var(--coinbase-border);
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.heatmap-day {
+    width: 100%;
+    /* This creates square boxes */
+    padding-bottom: 100%; 
+    position: relative;
+    border-radius: 4px;
+    background-color: var(--coinbase-border);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.heatmap-day:hover {
+    transform: scale(1.1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* --- Day Status Colors --- */
+.heatmap-day.status-success {
+    background-color: var(--coinbase-success); /* Green */
+}
+.heatmap-day.status-fail {
+    background-color: #F87171; /* Red */
+}
+.heatmap-day.status-pending {
+    background-color: var(--coinbase-warning); /* Yellow */
+}
+.heatmap-day.status-future {
+    background-color: var(--coinbase-border); /* Default border gray */
+}
+
+/* --- Mission Heatmap Page --- */
+
+
+/****navigation css***/
+
+/* ... add these inside your <style> tag ... */
+
+/* --- Main Navigation --- */
+.main-nav {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+.main-nav a {
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.938rem;
+    color: var(--coinbase-text-secondary);
+    padding: 8px 16px;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+}
+.main-nav a:hover {
+    background: #E6EBF0; /* Light gray hover */
+    color: var(--coinbase-text);
+}
+.main-nav a.active {
+    /* We can add an 'active' class later with a helper */
+    background: var(--coinbase-blue-light);
+    color: white;
+}
     </style>
 </head>
 <body>
-    <div class="container">
+
+   <div class="container">
+        <nav class="main-nav">
+            <a href="/dashboard">Dashboard</a>
+            <a href="/mission">Mission</a>
+        </nav>
         {{{body}}}
     </div>
 

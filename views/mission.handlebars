@@ -1,0 +1,10 @@
+<div class="header">
+    <h1>1000-Day Mission</h1>
+    <p class="mission-subtitle">Your entire transformation at a glance.</p>
+</div>
+
+<div class="mission-heatmap">
+    {{#each missionData}}
+        <div class="heatmap-day status-{{this.status}}" title="Day {{this.day}}: {{this.date}}"></div>
+    {{/each}}
+</div>

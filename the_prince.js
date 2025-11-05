@@ -35,7 +35,11 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // --- Utility Function to get Today's Date ---
 const getTodayDate = () => {
-    return new Date().toISOString().split('T')[0]; // Gets YYYY-MM-DD
+    // This correctly gets the local date and converts it to YYYY-MM-DD
+    const today = new Date();
+    const offset = today.getTimezoneOffset();
+    const localToday = new Date(today.getTime() - (offset*60*1000));
+    return localToday.toISOString().split('T')[0];
 }
 
 // ------------------------------------
@@ -64,31 +68,40 @@ app.get('/dashboard', async (req, res) => {
         // 1. Set up the API URLs
         const habitsApiUrl = `http://localhost:${PORT}/api/dashboard/${userId}/${dateToView}`;
         const statsApiUrl = `http://localhost:${PORT}/api/stats/${userId}`;
-        const weeklyApiUrl = `http://localhost:${PORT}/api/progress/weekly/${userId}`; // <-- NEW
+        const weeklyApiUrl = `http://localhost:${PORT}/api/progress/weekly/${userId}`; 
 
         // 2. Call all THREE APIs in parallel
         const [habitsResponse, statsResponse, weeklyResponse] = await Promise.all([
             axios.get(habitsApiUrl),
             axios.get(statsApiUrl),
-            axios.get(weeklyApiUrl) // <-- NEW
+            axios.get(weeklyApiUrl)
         ]);
         
         const habits = habitsResponse.data;
         const stats = statsResponse.data;
-        const weeklyProgress = weeklyResponse.data; // <-- NEW
+        const weeklyProgress = weeklyResponse.data; 
 
         // 3. Render the page with ALL the data
         res.render('dashboard', {
             habits: habits,
             stats: stats,
-            weeklyProgress: weeklyProgress // <-- Pass the new data
+            weeklyProgress: weeklyProgress, 
+            viewingDate: dateToView // Pass the date we are viewing
         });
 
     } catch (err) {
         console.error("Error loading dashboard:", err);
-        res.status(500).send("Error loading dashboard.");
+        // Check for underlying API error
+        if (err.response) {
+            console.error("API Error:", err.response.data);
+        }
+        res.status(500).send("Error loading dashboard. Check server console.");
     }
 });
+
+// ------------------------------------
+// --- API ENDPOINTS (CHUNKS 1-3) ---
+// ------------------------------------
 
 /**
  * @route   POST /api/users
@@ -106,12 +119,10 @@ app.post('/api/users', async (req, res) => {
         const sql = 'INSERT INTO Users (username, email, password_hash) VALUES (?, ?, ?)';
         const result = await conn.query(sql, [username, email, passwordHash]);
         
-        // ======== REPAIR 1 OF 2 ========
         res.status(201).json({
             message: 'User created successfully',
             userId: String(result.insertId) // Convert BigInt to String
         });
-        // ===============================
 
     } catch (error) {
         if (error.code === 'ER_DUP_ENTRY') {
@@ -129,7 +140,6 @@ app.post('/api/users', async (req, res) => {
  * @desc    One-time setup to create all 7 default habits for a user
  */
 app.post('/api/setup', async (req, res) => {
-    // ... (This endpoint has no BigInt error, no changes needed)
     const { user_id } = req.body;
     if (!user_id) {
         return res.status(400).json({ message: 'user_id is required' });
@@ -177,7 +187,6 @@ app.post('/api/setup', async (req, res) => {
  * @desc    Get all habits for a specific user
  */
 app.get('/api/habits/:user_id', async (req, res) => {
-    // ... (This endpoint has no BigInt error, no changes needed)
     let conn;
     try {
         const { user_id } = req.params;
@@ -220,13 +229,11 @@ app.post('/api/logs', async (req, res) => {
             logged_value || null
         ]);
         
-        // ======== REPAIR 2 OF 2 ========
         res.status(201).json({
             message: 'Log saved successfully',
             logId: String(result.insertId), // Convert BigInt to String
             affectedRows: result.affectedRows
         });
-        // ===============================
 
     } catch (error) {
         console.error('Error logging habit:', error);
@@ -241,7 +248,6 @@ app.post('/api/logs', async (req, res) => {
  * @desc    Get all habits and their log status for a specific date
  */
 app.get('/api/dashboard/:user_id/:date', async (req, res) => {
-    // ... (This endpoint has no BigInt error, no changes needed)
     let conn;
     try {
         const { user_id, date } = req.params;
@@ -269,7 +275,6 @@ app.get('/api/dashboard/:user_id/:date', async (req, res) => {
 });
 
 
-
 /**
  * @route   GET /api/stats/:user_id
  * @desc    Get the main "War Report" stats for a user
@@ -278,13 +283,21 @@ app.get('/api/dashboard/:user_id/:date', async (req, res) => {
 app.get('/api/stats/:user_id', async (req, res) => {
 
     // --- 1. Calculate Days Remaining ---
-    const missionStartDate = new Date('2025-11-05'); // Day 1
+    // ======== REPAIR 1 OF 2 ========
+    // Use UTC date string to avoid local timezone issues
+    const missionStartDate = new Date('2025-11-05T00:00:00Z'); // Day 1 at UTC midnight
+    // ===============================
+
     const missionEndDate = new Date(missionStartDate);
     missionEndDate.setDate(missionStartDate.getDate() + 1000);
+    
+    // Get today's date, also normalized to UTC midnight
     const today = new Date();
-    today.setHours(0, 0, 0, 0); 
+    today.setUTCHours(0, 0, 0, 0); 
+    
     const diffTime = missionEndDate.getTime() - today.getTime();
     let days_remaining = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
     if (days_remaining < 0) {
         days_remaining = 0;
     }
@@ -297,12 +310,8 @@ app.get('/api/stats/:user_id', async (req, res) => {
         // 2. Get the user's total number of "core" habits
         const habitCountSql = 'SELECT COUNT(habit_id) AS total_habits FROM Habits WHERE user_id = ?';
         
-        // ======== THE FIX ========
-        // conn.query for SELECT returns an array, not a destructurable array.
-        // The first row (index [0]) contains our object.
         const habitCountRows = await conn.query(habitCountSql, [user_id]);
         const totalHabits = habitCountRows[0].total_habits;
-        // =========================
 
         if (totalHabits === 0) {
             return res.status(200).json({
@@ -320,7 +329,7 @@ app.get('/api/stats/:user_id', async (req, res) => {
             GROUP BY log_date
             ORDER BY log_date DESC;
         `;
-        const logs = await conn.query(logsSql, [user_id]); // This line was already correct
+        const logs = await conn.query(logsSql, [user_id]); 
 
         // 4. Process the logs in Node.js to calculate stats
         const logMap = {};
@@ -332,7 +341,7 @@ app.get('/api/stats/:user_id', async (req, res) => {
         let successDays = 0;
         let currentStreak = 0;
         let streakBroken = false;
-        const todayDate = new Date();
+        const todayDate = new Date(); // Use a fresh date object for the loop
 
         for (let i = 0; i < 30; i++) {
             const dateToCheck = new Date(todayDate);
@@ -401,12 +410,8 @@ app.post('/api/habits/update-goals', async (req, res) => {
         for (const [name, goal] of Object.entries(goals)) {
             const sql = 'UPDATE Habits SET days_per_week_goal = ? WHERE user_id = ? AND name = ?';
             
-            // ======== THE FIX ========
-            // conn.query for UPDATE returns a result object, not an array.
-            // I've removed the array brackets from [result].
             const result = await conn.query(sql, [goal, user_id, name]);
             updatedCount += result.affectedRows;
-            // =========================
         }
 
         await conn.commit();
@@ -438,7 +443,6 @@ app.get('/api/progress/weekly/:user_id', async (req, res) => {
         const habits = await conn.query(habitsSql, [user_id]);
 
         // 2. Get all completed logs for the *current week*
-        // This query finds all logs from Monday to Sunday of the current week.
         const logsSql = `
             SELECT habit_id, COUNT(log_id) AS actual
             FROM Habit_Logs
@@ -451,7 +455,7 @@ app.get('/api/progress/weekly/:user_id', async (req, res) => {
         `;
         const logs = await conn.query(logsSql, [user_id]);
 
-        // 3. Map the logs for easy lookup (e.g., { 1: 5, 2: 3 })
+        // 3. Map the logs for easy lookup
         const logMap = {};
         for (const log of logs) {
             logMap[log.habit_id] = log.actual;
@@ -459,12 +463,12 @@ app.get('/api/progress/weekly/:user_id', async (req, res) => {
 
         // 4. Calculate progress for each habit
         const weeklyProgress = habits.map(habit => {
-            const goal = habit.days_per_week_goal || 7; // Default to 7 if goal is null
+            const goal = habit.days_per_week_goal || 7;
             const actual = logMap[habit.habit_id] || 0;
             
             let percent = Math.round((actual / goal) * 100);
             if (percent > 100) {
-                percent = 100; // Cap at 100% as requested
+                percent = 100;
             }
             
             return {
@@ -477,7 +481,6 @@ app.get('/api/progress/weekly/:user_id', async (req, res) => {
         
         // Calculate the "Total" (Average of all percentages)
         const totalPercent = weeklyProgress.reduce((sum, h) => sum + h.percent, 0);
-        // Handle division by zero if there are no habits
         const total = weeklyProgress.length > 0 
             ? Math.round(totalPercent / weeklyProgress.length) 
             : 0;
@@ -494,6 +497,116 @@ app.get('/api/progress/weekly/:user_id', async (req, res) => {
         if (conn) conn.release();
     }
 });
+
+/**
+ * @route   GET /api/mission/:user_id
+ * @desc    Get the 1000-day mission heatmap data
+ * @param   user_id
+ */
+app.get('/api/mission/:user_id', async (req, res) => {
+    
+    let conn;
+    try {
+        const { user_id } = req.params;
+        
+        // ======== REPAIR 2 OF 2 ========
+        // Use UTC date string to avoid local timezone issues
+        const missionStartDate = new Date('2025-11-05T00:00:00Z'); // Day 1 at UTC midnight
+        // ===============================
+
+        // Get today's date, also normalized to UTC midnight
+        const today = new Date();
+        today.setUTCHours(0, 0, 0, 0); 
+
+        conn = await pool.getConnection();
+
+        // 1. Get the user's total number of "core" habits
+        const habitCountSql = 'SELECT COUNT(habit_id) AS total_habits FROM Habits WHERE user_id = ?';
+        const habitCountRows = await conn.query(habitCountSql, [user_id]);
+        const totalHabits = habitCountRows[0].total_habits;
+
+        if (totalHabits === 0) {
+            return res.status(200).json([]); // No habits, send empty array
+        }
+
+        // 2. Get all "success" days (days where all habits were completed)
+        const successSql = `
+            SELECT log_date
+            FROM Habit_Logs
+            WHERE user_id = ? AND completed = 1
+            GROUP BY log_date
+            HAVING COUNT(log_id) >= ?;
+        `;
+        const successLogs = await conn.query(successSql, [user_id, totalHabits]);
+
+        // 3. Create a Set for fast lookup of success dates
+        const successSet = new Set(
+            successLogs.map(log => log.log_date.toISOString().split('T')[0])
+        );
+
+        // 4. Generate the 1000-day data array
+        const missionData = [];
+        for (let i = 0; i < 1000; i++) {
+            const day = new Date(missionStartDate);
+            day.setDate(missionStartDate.getDate() + i);
+            // No setHours needed, we are just using the date part
+
+            const dateString = day.toISOString().split('T')[0];
+            let status = '';
+
+            // Compare UTC timestamps
+            if (day.getTime() > today.getTime()) {
+                status = 'future'; // Day is in the future
+            } else if (successSet.has(dateString)) {
+                status = 'success'; // Day was a success
+            } else if (day.getTime() === today.getTime()) {
+                status = 'pending'; // Day is today, but not yet a success
+            } else {
+                status = 'fail'; // Day is in the past and was not a success
+            }
+
+            missionData.push({
+                day: i + 1,
+                date: dateString,
+                status: status
+            });
+        }
+
+        res.status(200).json(missionData);
+
+    } catch (error) {
+        console.error('Error fetching mission data:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+
+/**
+ * @route   GET /mission
+ * @desc    Show the 1000-day mission heatmap
+ */
+app.get('/mission', async (req, res) => {
+    try {
+        const userId = 1; // Hard-code user 1
+
+        // 1. Call your API to get the 1000-day mission data
+        const apiUrl = `http://localhost:${PORT}/api/mission/${userId}`;
+        const response = await axios.get(apiUrl);
+        const missionData = response.data;
+
+        // 2. Render the mission page
+        res.render('mission', {
+            missionData: missionData
+        });
+
+    } catch (err) {
+        console.error("Error loading mission page:", err);
+        res.status(500).send("Error loading mission page.");
+    }
+});
+
 // --- Start the Server ---
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
