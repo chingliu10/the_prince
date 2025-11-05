@@ -1,0 +1,101 @@
+<style>
+    /* ... add these inside your <style> tag ... */
+
+/* --- Arsenal Page --- */
+.arsenal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.arsenal-module {
+    background: var(--coinbase-surface);
+    border: 1px solid var(--coinbase-border);
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.arsenal-module h2 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--coinbase-text);
+    margin: 0 0 16px 0;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--coinbase-blue);
+}
+
+.project-list {
+    display: grid;
+    gap: 12px;
+}
+
+.project-item {
+    background: var(--coinbase-background);
+    border: 1px solid var(--coinbase-border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.project-info h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--coinbase-text);
+}
+
+.project-info p {
+    font-size: 0.875rem;
+    color: var(--coinbase-text-secondary);
+}
+
+.project-status {
+    flex-basis: 150px;
+    text-align: right;
+}
+
+.project-status span {
+    font-size: 0.813rem;
+    font-weight: 600;
+    color: var(--coinbase-text-secondary);
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 8px;
+}
+</style>
+<div class="header">
+    <h1>The Arsenal</h1>
+    <p class="mission-subtitle">Your long-term goals and projects.</p>
+</div>
+
+<div class="arsenal-grid">
+    <div class="arsenal-module">
+        <h2>Projects</h2>
+        <div class="project-list">
+            {{#each projects}}
+            <div class="project-item">
+                <div class="project-info">
+                    <h3>{{this.name}}</h3>
+                    <p>{{this.description}}</p>
+                </div>
+                <div class="project-status">
+                    <span>{{this.status}}</span>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fg" style="width: {{this.progress_percent}}%"></div>
+                    </div>
+                </div>
+            </div>
+            {{else}}
+            <p>No projects added yet. Add one via the API.</p>
+            {{/each}}
+        </div>
+    </div>
+
+    <div class="arsenal-module">
+        <h2>Books (Coming Soon)</h2>
+    </div>
+    <div class="arsenal-module">
+        <h2>Goals (Coming Soon)</h2>
+    </div>
+</div>

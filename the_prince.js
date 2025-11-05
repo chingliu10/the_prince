@@ -607,6 +607,84 @@ app.get('/mission', async (req, res) => {
     }
 });
 
+/**
+ * @route   POST /api/projects
+ * @desc    Create a new project
+ * @body    { "user_id": 1, "name": "Odin", "description": "..." }
+ */
+app.post('/api/projects', async (req, res) => {
+    let conn;
+    try {
+        const { user_id, name, description } = req.body;
+
+        if (!user_id || !name) {
+            return res.status(400).json({ message: 'user_id and name are required' });
+        }
+
+        conn = await pool.getConnection();
+        const sql = 'INSERT INTO Projects (user_id, name, description, status) VALUES (?, ?, ?, ?)';
+        const result = await conn.query(sql, [user_id, name, description || null, 'planning']);
+
+        res.status(201).json({
+            message: 'Project created successfully',
+            projectId: String(result.insertId)
+        });
+
+    } catch (error) {
+        console.error('Error creating project:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+/**
+ * @route   GET /api/projects/:user_id
+ * @desc    Get all projects for a user
+ * @param   user_id
+ */
+app.get('/api/projects/:user_id', async (req, res) => {
+    let conn;
+    try {
+        const { user_id } = req.params;
+
+        conn = await pool.getConnection();
+        const sql = 'SELECT * FROM Projects WHERE user_id = ? ORDER BY created_at DESC';
+        const projects = await conn.query(sql, [user_id]);
+
+        res.status(200).json(projects);
+
+    } catch (error) {
+        console.error('Error fetching projects:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+/**
+ * @route   GET /arsenal
+ * @desc    Show the Arsenal page with projects, books, etc.
+ */
+app.get('/arsenal', async (req, res) => {
+    try {
+        const userId = 1; // Hard-code user 1
+
+        // 1. Call your API to get all projects
+        const apiUrl = `http://localhost:${PORT}/api/projects/${userId}`;
+        const response = await axios.get(apiUrl);
+        const projects = response.data;
+
+        // 2. Render the arsenal page
+        res.render('arsenal', {
+            projects: projects
+        });
+
+    } catch (err) {
+        console.error("Error loading arsenal page:", err);
+        res.status(500).send("Error loading arsenal page.");
+    }
+});
+
 // --- Start the Server ---
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
