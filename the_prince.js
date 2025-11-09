@@ -29,6 +29,24 @@ app.engine('handlebars', engine({
 }));
 app.set('view engine', 'handlebars');
 app.set('views', path.join(__dirname, 'views'));
+// --- Handlebars Setup ---
+app.engine('handlebars', engine({
+    defaultLayout: 'main',
+    helpers: {
+        eq: (a, b) => a === b,
+        
+        // ======== ADD THIS NEW HELPER ========
+        formatDate: (date) => {
+            if (!date) return 'N/A'; // Show N/A if no date
+            // Create a date object and format it
+            return new Date(date).toLocaleDateString('en-US', { 
+                month: 'short', 
+                day: 'numeric' 
+            });
+        }
+        // =====================================
+    }
+}));
 
 // --- Serve Static Files ---
 app.use(express.static(path.join(__dirname, 'public')));
@@ -663,6 +681,7 @@ app.get('/api/projects/:user_id', async (req, res) => {
 });
 
 
+
 /**
  * @route   GET /arsenal
  * @desc    Show the Arsenal page with projects, books, etc.
@@ -673,42 +692,58 @@ app.get('/arsenal', async (req, res) => {
 
         // 1. Set up the API URLs
         const projectsApiUrl = `http://localhost:${PORT}/api/projects/${userId}`;
-        const booksApiUrl = `http://localhost:${PORT}/api/books/${userId}`; // <-- NEW
+        const booksApiUrl = `http://localhost:${PORT}/api/books/${userId}`;
+        const fitnessApiUrl = `http://localhost:${PORT}/api/fitness/${userId}`;
+        const goalsApiUrl = `http://localhost:${PORT}/api/goals/${userId}`; // <-- NEW
 
-        // 2. Call both APIs in parallel
-        const [projectsResponse, booksResponse] = await Promise.all([
+        // 2. Call all FOUR APIs in parallel
+        const [
+            projectsResponse, 
+            booksResponse, 
+            fitnessResponse, 
+            goalsResponse
+        ] = await Promise.all([
             axios.get(projectsApiUrl),
-            axios.get(booksApiUrl) // <-- NEW
+            axios.get(booksApiUrl),
+            axios.get(fitnessApiUrl),
+            axios.get(goalsApiUrl) // <-- NEW
         ]);
 
         const projects = projectsResponse.data;
-        const books = booksResponse.data; // <-- NEW
+        const books = booksResponse.data;
+        const fitnessGoals = fitnessResponse.data;
+        const goals = goalsResponse.data; // <-- NEW
 
         // 3. Calculate book progress
         const booksRead = books.filter(book => book.status === 'read').length;
-        const bookGoal = 18; // Your minimum goal
+        const bookGoal = 18;
         const bookProgressPercent = Math.round((booksRead / bookGoal) * 100);
 
         // 4. Render the arsenal page
         res.render('arsenal', {
             projects: projects,
-            books: books, // <-- Pass the book list
-            bookStats: { // <-- Pass the calculated stats
+            books: books,
+            bookStats: {
                 read: booksRead,
                 goal: bookGoal,
                 percent: bookProgressPercent
-            }
+            },
+            fitnessGoals: fitnessGoals,
+            goals: goals // <-- Pass the new goals data
         });
 
     } catch (err) {
         console.error("Error loading arsenal page:", err);
+        if (err.response) {
+            console.error("API Error:", err.response.data);
+        }
         res.status(500).send("Error loading arsenal page.");
     }
 });
 
 /**
  * @route   PUT /api/projects/:project_id
- * @desc    Update a project's status or progress
+ * @desc    Update a project's status, progress, and 'last_updated' timestamp
  * @body    { "status": "active", "progress_percent": 25 }
  */
 app.put('/api/projects/:project_id', async (req, res) => {
@@ -717,13 +752,10 @@ app.put('/api/projects/:project_id', async (req, res) => {
         const { project_id } = req.params;
         const { status, progress_percent } = req.body;
 
-        // 1. Validation
         if (!status && progress_percent === undefined) {
             return res.status(400).json({ message: 'Must provide at least a status or progress_percent' });
         }
 
-        // 2. Build the query dynamically
-        //    This is safer and allows updating one or both fields.
         let fieldsToUpdate = [];
         let queryParams = [];
 
@@ -736,13 +768,13 @@ app.put('/api/projects/:project_id', async (req, res) => {
             queryParams.push(progress_percent);
         }
 
-        if (fieldsToUpdate.length === 0) {
-             return res.status(400).json({ message: 'No valid fields provided to update' });
-        }
-        
+        // --- NEW LOGIC ---
+        // Always add the last_updated field on any change
+        fieldsToUpdate.push('last_updated = NOW()');
+        // --- END NEW LOGIC ---
+
         queryParams.push(project_id); // Add the project_id for the WHERE clause
 
-        // 3. Get connection and run the UPDATE query
         conn = await pool.getConnection();
         const sql = `UPDATE Projects SET ${fieldsToUpdate.join(', ')} WHERE project_id = ?`;
         
@@ -874,9 +906,10 @@ app.post('/api/books/bulk', async (req, res) => {
     }
 });
 
+
 /**
  * @route   PUT /api/books/:book_id
- * @desc    Update a book's status
+ * @desc    Update a book's status (and set finish date if 'read')
  * @body    { "status": "reading" }
  */
 app.put('/api/books/:book_id', async (req, res) => {
@@ -889,17 +922,30 @@ app.put('/api/books/:book_id', async (req, res) => {
         if (!status) {
             return res.status(400).json({ message: 'Status is required' });
         }
-        // Check for valid status
         const validStatuses = ['to_read', 'reading', 'read'];
         if (!validStatuses.includes(status)) {
             return res.status(400).json({ message: 'Invalid status. Must be to_read, reading, or read.' });
         }
 
-        // 2. Get connection and run the UPDATE query
+        // 2. Get connection
         conn = await pool.getConnection();
-        const sql = `UPDATE Books SET status = ? WHERE book_id = ?`;
         
-        const result = await conn.query(sql, [status, book_id]);
+        // --- NEW LOGIC ---
+        // If status is 'read', set the finish date. If it's not, clear the date.
+        let sql;
+        let params;
+        
+        if (status === 'read') {
+            const today = new Date().toISOString().split('T')[0];
+            sql = `UPDATE Books SET status = ?, date_finished = ? WHERE book_id = ?`;
+            params = [status, today, book_id];
+        } else {
+            sql = `UPDATE Books SET status = ?, date_finished = NULL WHERE book_id = ?`;
+            params = [status, null, book_id];
+        }
+        // --- END NEW LOGIC ---
+
+        const result = await conn.query(sql, params);
 
         if (result.affectedRows === 0) {
             return res.status(404).json({ message: 'Book not found' });
@@ -914,6 +960,559 @@ app.put('/api/books/:book_id', async (req, res) => {
         if (conn) conn.release();
     }
 });
+
+
+/**
+ * @route   POST /api/exercises
+ * @desc    Create a new trackable exercise goal
+ * @body    { "user_id": 1, "name": "Push-ups", "track_by": "reps", "goal_value": 44 }
+ */
+app.post('/api/exercises', async (req, res) => {
+    let conn;
+    try {
+        const { user_id, name, track_by, goal_value, goal_unit } = req.body;
+
+        if (!user_id || !name || !track_by) {
+            return res.status(400).json({ message: 'user_id, name, and track_by are required' });
+        }
+
+        conn = await pool.getConnection();
+        const sql = `
+            INSERT INTO Exercises (user_id, name, track_by, goal_value, goal_unit) 
+            VALUES (?, ?, ?, ?, ?)
+        `;
+        const result = await conn.query(sql, [
+            user_id, 
+            name, 
+            track_by, 
+            goal_value || null, 
+            goal_unit || null
+        ]);
+
+        res.status(201).json({
+            message: 'Exercise goal created successfully',
+            exerciseId: String(result.insertId)
+        });
+
+    } catch (error) {
+        console.error('Error creating exercise:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+
+/**
+ * @route   POST /api/exercise_logs
+ * @desc    Log a new exercise performance
+ * @body    { "exercise_id": 1, "user_id": 1, "log_date": "2025-11-09", "reps": 25 }
+ */
+app.post('/api/exercise_logs', async (req, res) => {
+    let conn;
+    try {
+        const { 
+            exercise_id, user_id, log_date, 
+            sets, reps, distance_km, duration_min, weight_kg 
+        } = req.body;
+
+        if (!exercise_id || !user_id || !log_date) {
+            return res.status(400).json({ message: 'exercise_id, user_id, and log_date are required' });
+        }
+
+        conn = await pool.getConnection();
+        const sql = `
+            INSERT INTO Exercise_Logs 
+                (exercise_id, user_id, log_date, sets, reps, distance_km, duration_min, weight_kg) 
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `;
+        const result = await conn.query(sql, [
+            exercise_id, user_id, log_date,
+            sets || null,
+            reps || null,
+            distance_km || null,
+            duration_min || null,
+            weight_kg || null
+        ]);
+
+        res.status(201).json({
+            message: 'Exercise logged successfully',
+            logId: String(result.insertId)
+        });
+
+    } catch (error) {
+        console.error('Error logging exercise:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+
+/**
+ * @route   GET /api/fitness/:user_id
+ * @desc    Get all fitness goals and their current personal best (and date)
+ * @param   user_id
+ */
+app.get('/api/fitness/:user_id', async (req, res) => {
+    let conn;
+    try {
+        const { user_id } = req.params;
+        conn = await pool.getConnection();
+
+        // This new query finds the personal best rep count AND the date it was achieved.
+        const sql = `
+            WITH RankedLogs AS (
+                SELECT 
+                    exercise_id, 
+                    log_date, 
+                    reps,
+                    weight_kg,
+                    distance_km,
+                    -- Rank logs for each exercise. #1 is the best performance.
+                    -- We'll prioritize reps, then weight, then distance.
+                    ROW_NUMBER() OVER(
+                        PARTITION BY exercise_id 
+                        ORDER BY reps DESC, weight_kg DESC, distance_km DESC, log_date DESC
+                    ) as rn
+                FROM Exercise_Logs
+                WHERE user_id = ?
+            )
+            SELECT 
+                e.exercise_id,
+                e.name,
+                e.track_by,
+                e.goal_value,
+                e.goal_unit,
+                -- Get the stats from the #1 ranked log
+                rl.reps AS personal_best_reps,
+                rl.weight_kg AS personal_best_weight,
+                rl.distance_km AS personal_best_distance,
+                rl.log_date AS personal_best_date
+            FROM Exercises e
+            -- LEFT JOIN to include exercises you haven't logged yet
+            LEFT JOIN RankedLogs rl ON e.exercise_id = rl.exercise_id AND rl.rn = 1
+            WHERE e.user_id = ?;
+        `;
+        
+        // user_id is needed twice: once for the subquery, once for the main query
+        const goals = await conn.query(sql, [user_id, user_id]);
+
+        res.status(200).json(goals);
+
+    } catch (error) {
+        console.error('Error fetching fitness goals:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+/**
+ * @route   POST /api/goals
+ * @desc    Create a new goal (acquisition, milestone, etc.)
+ * @body    { "user_id": 1, "type": "acquisition", "description": "JBL Speaker", "target_cost": 150000 }
+ */
+app.post('/api/goals', async (req, res) => {
+    let conn;
+    try {
+        const { user_id, type, description, target_cost } = req.body;
+
+        if (!user_id || !type || !description) {
+            return res.status(400).json({ message: 'user_id, type, and description are required' });
+        }
+
+        conn = await pool.getConnection();
+        const sql = `
+            INSERT INTO Goals (user_id, type, description, target_cost, status) 
+            VALUES (?, ?, ?, ?, ?)
+        `;
+        const result = await conn.query(sql, [
+            user_id,
+            type,
+            description,
+            target_cost || null,
+            'pending'
+        ]);
+
+        res.status(201).json({
+            message: 'Goal created successfully',
+            goalId: String(result.insertId)
+        });
+
+    } catch (error) {
+        console.error('Error creating goal:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+
+/**
+ * @route   GET /api/goals/:user_id
+ * @desc    Get all goals for a user
+ * @param   user_id
+ */
+app.get('/api/goals/:user_id', async (req, res) => {
+    let conn;
+    try {
+        const { user_id } = req.params;
+
+        conn = await pool.getConnection();
+        // Order by status, so 'pending' goals are first
+        const sql = 'SELECT * FROM Goals WHERE user_id = ? ORDER BY status ASC';
+        const goals = await conn.query(sql, [user_id]);
+
+        res.status(200).json(goals);
+
+    } catch (error) {
+        console.error('Error fetching goals:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+
+/**
+ * @route   PUT /api/goals/:goal_id
+ * @desc    Update a goal's status (and set achieved_date)
+ * @body    { "status": "achieved" }
+ */
+app.put('/api/goals/:goal_id', async (req, res) => {
+    let conn;
+    try {
+        const { goal_id } = req.params;
+        const { status } = req.body;
+
+        if (!status) {
+            return res.status(400).json({ message: 'Status is required' });
+        }
+        if (status !== 'pending' && status !== 'achieved') {
+            return res.status(400).json({ message: 'Invalid status. Must be pending or achieved.' });
+        }
+
+        conn = await pool.getConnection();
+
+        // --- NEW LOGIC ---
+        // If status is 'achieved', set the finish date.
+        // If it's set back to 'pending', clear the date.
+        let sql;
+        let params;
+        
+        if (status === 'achieved') {
+            const today = new Date().toISOString().split('T')[0];
+            sql = `UPDATE Goals SET status = ?, date_achieved = ? WHERE goal_id = ?`;
+            params = [status, today, goal_id];
+        } else {
+            // Set date back to NULL if status is 'pending'
+            sql = `UPDATE Goals SET status = ?, date_achieved = NULL WHERE goal_id = ?`;
+            params = [status, null, goal_id];
+        }
+        // --- END NEW LOGIC ---
+        
+        const result = await conn.query(sql, params);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: 'Goal not found' });
+        }
+
+        res.status(200).json({ message: 'Goal updated successfully' });
+
+    } catch (error) {
+        console.error('Error updating goal:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+/**
+ * @route   GET /api/finance/:user_id
+ * @desc    Get all finance data (transactions, categories, debts)
+ * @param   user_id
+ */
+app.get('/api/finance/:user_id', async (req, res) => {
+    let conn;
+    try {
+        const { user_id } = req.params;
+        conn = await pool.getConnection();
+
+        // 1. Get Categories
+        const categoriesSql = 'SELECT * FROM Categories WHERE user_id = ?';
+        const categories = await conn.query(categoriesSql, [user_id]);
+
+        // 2. Get Recent Transactions (and join Contacts)
+        const transactionsSql = `
+            SELECT 
+                t.*, 
+                c.name AS category_name, 
+                c.type AS category_type,
+                co.name AS contact_name
+            FROM Transactions t
+            JOIN Categories c ON t.category_id = c.category_id
+            LEFT JOIN Contacts co ON t.contact_id = co.contact_id
+            WHERE t.user_id = ? AND t.transaction_date >= CURDATE() - INTERVAL 30 DAY
+            ORDER BY t.transaction_date DESC;
+        `;
+        const transactions = await conn.query(transactionsSql, [user_id]);
+
+        // 3. Get All Debts (and join Contacts)
+        const debtsSql = `
+            SELECT 
+                d.*,
+                c.name AS contact_name
+            FROM Debts d
+            JOIN Contacts c ON d.contact_id = c.contact_id
+            WHERE d.user_id = ? 
+            ORDER BY d.status ASC, c.name ASC
+        `;
+        const debts = await conn.query(debtsSql, [user_id]);
+
+        // 4. Calculate Summary (no change here)
+        let totalIncome = 0;
+        let totalExpense = 0;
+        transactions.forEach(t => {
+            if (t.category_type === 'income') {
+                totalIncome += t.amount;
+            } else {
+                totalExpense += t.amount;
+            }
+        });
+
+        res.status(200).json({
+            summary: {
+                totalIncome: totalIncome,
+                totalExpense: totalExpense,
+                net: totalIncome - totalExpense
+            },
+            categories: categories,
+            transactions: transactions,
+            debts: debts
+        });
+
+    } catch (error) {
+        console.error('Error fetching finance data:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+/**
+ * @route   POST /api/finance/category
+ * @desc    Create a new income/expense category
+ * @body    { "user_id": 1, "name": "Programming", "type": "income" }
+ */
+app.post('/api/finance/category', async (req, res) => {
+    let conn;
+    try {
+        const { user_id, name, type } = req.body;
+        if (!user_id || !name || !type) {
+            return res.status(400).json({ message: 'user_id, name, and type are required' });
+        }
+        conn = await pool.getConnection();
+        const sql = 'INSERT INTO Categories (user_id, name, type) VALUES (?, ?, ?)';
+        const result = await conn.query(sql, [user_id, name, type]);
+        res.status(201).json({ message: 'Category created', categoryId: String(result.insertId) });
+    } catch (error) {
+        console.error('Error creating category:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    }
+});
+
+/**
+ * @route   POST /api/finance/transaction
+ * @desc    Log a new transaction (income or expense)
+ * @body    { "user_id": 1, "category_id": 1, "contact_id": 1, "amount": 50000, "transaction_date": "2025-11-09" }
+ */
+app.post('/api/finance/transaction', async (req, res) => {
+    let conn;
+    try {
+        const { user_id, category_id, contact_id, description, amount, transaction_date } = req.body;
+        if (!user_id || !category_id || !amount || !transaction_date) {
+            return res.status(400).json({ message: 'user_id, category_id, amount, and transaction_date are required' });
+        }
+        conn = await pool.getConnection();
+        const sql = `
+            INSERT INTO Transactions 
+                (user_id, category_id, contact_id, description, amount, transaction_date) 
+            VALUES (?, ?, ?, ?, ?, ?)
+        `;
+        const result = await conn.query(sql, [
+            user_id, 
+            category_id, 
+            contact_id || null,  // Add the contact_id
+            description || null, 
+            amount, 
+            transaction_date
+        ]);
+        res.status(201).json({ message: 'Transaction logged', transactionId: String(result.insertId) });
+    } catch (error) {
+        console.error('Error logging transaction:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    }
+});
+
+
+/**
+ * @route   POST /api/finance/debt
+ * @desc    Create a new debt or receivable
+ * @body    { "user_id": 1, "contact_id": 1, "type": "payable", "initial_amount": 50000 }
+ */
+app.post('/api/finance/debt', async (req, res) => {
+    let conn;
+    try {
+        const { user_id, contact_id, type, initial_amount } = req.body;
+        if (!user_id || !type || !contact_id || !initial_amount) {
+            return res.status(400).json({ message: 'user_id, type, contact_id, and initial_amount are required' });
+        }
+        conn = await pool.getConnection();
+        const sql = 'INSERT INTO Debts (user_id, contact_id, type, initial_amount, status) VALUES (?, ?, ?, ?, ?)';
+        const result = await conn.query(sql, [user_id, contact_id, type, initial_amount, 'pending']);
+        res.status(201).json({ message: 'Debt created', debtId: String(result.insertId) });
+    } catch (error) {
+        console.error('Error creating debt:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    }
+});
+
+/**
+ * @route   GET /finance
+ * @desc    Show the main finance tracker page
+ */
+app.get('/finance', async (req, res) => {
+    try {
+        const userId = 1; // Hard-code user 1
+
+        // 1. Call your API to get all finance data
+        const apiUrl = `http://localhost:${PORT}/api/finance/${userId}`;
+        const response = await axios.get(apiUrl);
+        const financeData = response.data;
+
+        // 2. Render the finance page
+        res.render('finance', {
+            finance: financeData
+        });
+
+    } catch (err) {
+        console.error("Error loading finance page:", err);
+        if (err.response) {
+            console.error("API Error:", err.response.data);
+        }
+        res.status(500).send("Error loading finance page.");
+    }
+});
+
+
+/**
+ * @route   POST /api/finance/contact
+ * @desc    Create a new contact (and returns the new contact)
+ * @body    { "user_id": 1, "name": "Client Y", "type": "Client" }
+ */
+app.post('/api/finance/contact', async (req, res) => {
+    let conn;
+    try {
+        const { user_id, name, type } = req.body;
+        if (!user_id || !name) {
+            return res.status(400).json({ message: 'user_id and name are required' });
+        }
+        conn = await pool.getConnection();
+        const sql = 'INSERT INTO Contacts (user_id, name, type) VALUES (?, ?, ?)';
+        const result = await conn.query(sql, [user_id, name, type || null]);
+        
+        // --- UPGRADE ---
+        // Return the full new contact object so the UI can use it
+        res.status(201).json({ 
+            message: 'Contact created', 
+            contact: {
+                contact_id: String(result.insertId),
+                user_id: user_id,
+                name: name,
+                type: type || null
+            } 
+        });
+        // --- END UPGRADE ---
+
+    } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({ message: 'Contact with this name already exists' });
+        }
+        console.error('Error creating contact:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+/**
+ * @route   GET /api/finance/contacts/:user_id
+ * @desc    Get all contacts for a user
+ * @param   user_id
+ */
+app.get('/api/finance/contacts/:user_id', async (req, res) => {
+    let conn;
+    try {
+        const { user_id } = req.params;
+        conn = await pool.getConnection();
+        const sql = 'SELECT * FROM Contacts WHERE user_id = ? ORDER BY name ASC';
+        const contacts = await conn.query(sql, [user_id]);
+        res.status(200).json(contacts);
+    } catch (error) {
+        console.error('Error fetching contacts:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+
+/**
+ * @route   PUT /api/finance/debt/:debt_id
+ * @desc    Update a debt's status and settled amount
+ * @body    { "status": "settled", "settled_amount": 45000 }
+ */
+app.put('/api/finance/debt/:debt_id', async (req, res) => {
+    let conn;
+    try {
+        const { debt_id } = req.params;
+        const { status, settled_amount } = req.body;
+
+        if (!status) {
+            return res.status(400).json({ message: 'Status is required' });
+        }
+
+        conn = await pool.getConnection();
+        let sql;
+        let params;
+
+        // If marking as settled, update the settled amount
+        if (status === 'settled') {
+            sql = 'UPDATE Debts SET status = ?, settled_amount = ? WHERE debt_id = ?';
+            // If no settled_amount is provided, use NULL
+            params = [status, settled_amount || null, debt_id];
+        } else {
+            // If marking as pending, clear the settled amount
+            sql = 'UPDATE Debts SET status = ?, settled_amount = NULL WHERE debt_id = ?';
+            params = [status, debt_id];
+        }
+
+        const result = await conn.query(sql, params);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: 'Debt not found' });
+        }
+
+        res.status(200).json({ message: 'Debt updated successfully' });
+
+    } catch (error) {
+        console.error('Error updating debt:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+
 
 // --- Start the Server ---
 app.listen(PORT, () => {

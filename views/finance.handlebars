@@ -1,0 +1,298 @@
+<style>
+    /* ... add these inside your <style> tag ... */
+
+/* --- Finance Page --- */
+.transaction-list, .debt-list {
+    display: grid;
+    gap: 12px;
+    max-height: 500px;
+    overflow-y: auto;
+    padding-right: 10px;
+}
+
+.transaction-item, .debt-item {
+    background: var(--coinbase-background);
+    border: 1px solid var(--coinbase-border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.transaction-info, .debt-info {
+    flex: 1;
+}
+.transaction-info h3, .debt-info h3 {
+    font-size: 0.938rem;
+    font-weight: 600;
+    color: var(--coinbase-text);
+}
+.transaction-info p, .debt-info p {
+    font-size: 0.813rem;
+    color: var(--coinbase-text-secondary);
+}
+
+.transaction-amount {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+.transaction-amount.income {
+    color: var(--coinbase-success);
+}
+.transaction-amount.expense {
+    color: #F87171; /* Red */
+}
+
+.debt-type {
+    font-weight: 600;
+    font-size: 0.688rem;
+    padding: 4px 10px;
+    border-radius: 12px;
+    text-transform: uppercase;
+}
+.debt-type.payable {
+    background: var(--coinbase-warning-light);
+    color: #9A6E00;
+}
+.debt-type.receivable {
+    background: var(--coinbase-success-light);
+    color: var(--coinbase-success);
+}
+.debt-status {
+    font-size: 0.813rem;
+    font-weight: 600;
+    color: var(--coinbase-text-secondary);
+    text-transform: uppercase;
+}
+
+.debt-item.status-settled {
+    background: #f8f8f8;
+}
+.debt-item.status-settled h3,
+.debt-item.status-settled p,
+.debt-item.status-settled .debt-status {
+    text-decoration: line-through;
+    color: var(--coinbase-text-secondary);
+}
+
+.module-action {
+    margin-top: 20px;
+    border-top: 1px solid var(--coinbase-border);
+    padding-top: 16px;
+}
+.module-action button {
+    width: 100%;
+}
+
+/* ... add these inside your <style> tag ... */
+
+/* --- Input with Add-on Button --- */
+.input-with-button {
+    display: flex;
+    gap: 8px;
+}
+.input-with-button select {
+    flex: 1; /* Make the select box fill the space */
+}
+.btn-small {
+    /* A small, square-ish button */
+    width: 42px; /* Match input height */
+    height: 42px;
+    padding: 0;
+    font-size: 1.5rem;
+    font-weight: 500;
+    flex-shrink: 0; /* Don't let it shrink */
+}
+.form-group small {
+    display: block;
+    font-size: 0.813rem;
+    color: var(--coinbase-text-secondary);
+    margin-top: 6px;
+}
+</style>
+<div class="modal-backdrop" id="update-debt-modal-backdrop" style="display: none;">
+        <div class="modal-content">
+            <h2 id="update-debt-modal-title">Settle Debt</h2>
+            <form id="update-debt-form">
+                <input type="hidden" id="modal-update-debt-id" value="">
+                
+                <div class="form-group">
+                    <label for="modal-update-debt-status">Status</label>
+                    <select id="modal-update-debt-status">
+                        <option value="pending">Pending</option>
+                        <option value="settled">Settled</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="modal-update-debt-settled">Settled Amount (Optional)</label>
+                    <input type="number" id="modal-update-debt-settled" placeholder="e.g., 45000" step="0.01">
+                    <small>Leave blank if settled for the full original amount.</small>
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" id="btn-update-debt-cancel">Cancel</button>
+                    <button type="submit" id="btn-update-debt-save">Save</Gbutton>
+                </div>
+            </form>
+        </div>
+    </div>
+<div class="modal-backdrop" id="transaction-modal-backdrop" style="display: none;">
+        <div class="modal-content">
+            <h2>Log Transaction</h2>
+            <form id="transaction-log-form">
+                <div class="form-group">
+                    <label for="modal-trans-type">Type</label>
+                    <select id="modal-trans-type">
+                        <option value="expense">Expense</option>
+                        <option value="income">Income</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="modal-trans-category">Category</label>
+                    <select id="modal-trans-category">
+                        </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="modal-trans-contact">Contact (Optional)</label>
+                    <div class="input-with-button">
+                        <select id="modal-trans-contact">
+                            <option value="">-- None --</option>
+                        </select>
+                        <button type="button" class="btn-small" id="btn-add-contact-trans" title="Add New Contact">+</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="modal-trans-amount">Amount</label>
+                    <input type="number" id="modal-trans-amount" placeholder="e.g., 50000" step="0.01">
+                </div>
+
+                <div class="form-group">
+                    <label for="modal-trans-desc">Description (Optional)</label>
+                    <input type="text" id="modal-trans-desc" placeholder="e.g., Client payment">
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" id="btn-trans-cancel">Cancel</button>
+                    <button type="submit" id="btn-trans-save">Save Log</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div class="modal-backdrop" id="debt-modal-backdrop" style="display: none;">
+        <div class="modal-content">
+            <h2>Log Debt / Receivable</h2>
+            <form id="debt-log-form">
+                <div class="form-group">
+                    <label for="modal-debt-type">Type</label>
+                    <select id="modal-debt-type">
+                        <option value="payable">I Owe (Payable)</option>
+                        <option value="receivable">They Owe Me (Receivable)</option>
+                    </select>
+                </div>
+
+               <div class="form-group">
+    <label for="modal-debt-contact">Person / Company</label>
+    <div class="input-with-button">
+        <select id="modal-debt-contact">
+            </select>
+        <button type="button" class="btn-small" id="btn-add-contact-debt" title="Add New Contact">+</button>
+    </div>
+</div>
+
+                <div class="form-group">
+                    <label for="modal-debt-amount">Initial Amount</label>
+                    <input type="number" id="modal-debt-amount" placeholder="e.g., 50000" step="0.01">
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" id="btn-debt-cancel">Cancel</button>
+                    <button type="submit" id="btn-debt-save">Save Log</button>
+                </div>
+            </form>
+        </div>
+    </div>
+<div class="main-content">
+    <div class="header">
+        <h1>Finance Tracker</h1>
+        <p class="mission-subtitle">Track your income, expenses, and debts.</p>
+    </div>
+
+    <div class="war-report">
+        <div class="stat-box">
+            <div class="stat-value" style="color: var(--coinbase-success);">{{finance.summary.totalIncome}}</div>
+            <div class="stat-label">30-Day Income</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value" style="color: #F87171;">{{finance.summary.totalExpense}}</div>
+            <div class="stat-label">30-Day Expense</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value">{{finance.summary.net}}</div>
+            <div class="stat-label">30-Day Net</div>
+        </div>
+    </div>
+
+    <div class="arsenal-grid">
+        
+        <div class="arsenal-module">
+            <h2>Recent Transactions (30 Days)</h2>
+            <div class="transaction-list">
+                {{#each finance.transactions}}
+                <div class="transaction-item">
+                    <div class="transaction-info">
+                        <h3>{{this.description}}</h3>
+                        <p>{{this.category_name}} | {{formatDate this.transaction_date}} | {{this.contact_name}}</p>
+                    </div>
+                    <span class="transaction-amount {{this.category_type}}">
+                        {{#if (eq this.category_type "income")}}+{{else}}-{{/if}}{{this.amount}}
+                    </span>
+                </div>
+                {{else}}
+                <p>No transactions logged in the last 30 days.</p>
+                {{/each}}
+            </div>
+            <div class="module-action">
+                <button id="btn-add-transaction">Log Transaction</button>
+            </div>
+        </div>
+
+        <div class="arsenal-module">
+            <h2>Debts & Receivables</h2>
+           <div class="debt-list">
+    {{#each finance.debts}}
+    <div class="debt-item debt-clickable status-{{this.status}}" 
+         data-id="{{this.debt_id}}" 
+         data-status="{{this.status}}"
+         data-initial-amount="{{this.initial_amount}}"
+         data-settled-amount="{{this.settled_amount}}">
+
+        <span class="debt-type {{this.type}}">
+            {{#if (eq this.type "payable")}}I OWE{{else}}THEY OWE{{/if}}
+        </span>
+
+        <div class="debt-info">
+            <h3>{{this.contact_name}}</h3>
+            {{#if this.settled_amount}}
+                <p>Settled: {{this.settled_amount}} (Original: {{this.initial_amount}})</p>
+            {{else}}
+                <p>Amount: {{this.initial_amount}}</p>
+            {{/if}}
+        </div>
+
+        <span class="debt-status">{{this.status}}</span>
+    </div>
+    {{/each}}
+</div>
+            <div class="module-action">
+                <button id="btn-add-debt">Log Debt</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="/js/finance.js"></script>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Prince - Login</title>
+    <style>
+        :root {
+            --coinbase-blue: #0052FF;
+            --coinbase-blue-dark: #0045D8;
+            --coinbase-background: #F5F8FA;
+            --coinbase-surface: #FFFFFF;
+            --coinbase-border: #E6EBF0;
+            --coinbase-text: #050F19;
+            --coinbase-text-secondary: #5B6876;
+            --coinbase-warning-light: #FFF9E6;
+            --coinbase-warning-dark: #9A6E00;
+        }
+        body {
+            background: var(--coinbase-background);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+        .login-container {
+            background: var(--coinbase-surface);
+            border: 1px solid var(--coinbase-border);
+            border-radius: 12px;
+            padding: 32px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .login-container h1 {
+            color: var(--coinbase-blue);
+            font-size: 1.5rem;
+            text-align: center;
+            margin-bottom: 24px;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--coinbase-text-secondary);
+            margin-bottom: 8px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--coinbase-border);
+            border-radius: 8px;
+            font-size: 0.938rem;
+        }
+        button {
+            width: 100%;
+            background: var(--coinbase-blue);
+            color: white;
+            font-weight: 600;
+            font-size: 0.875rem;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        button:hover {
+            background: var(--coinbase-blue-dark);
+        }
+        .flash-message {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            background: var(--coinbase-warning-light);
+            color: var(--coinbase-warning-dark);
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h1>The Prince: Login</h1>
+
+        {{#if flash.error}}
+            <div class="flash-message">
+                {{flash.error}}
+            </div>
+        {{/if}}
+
+        <form action="/auth/login" method="POST">
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+            <button type="submit">Login</button>
+        </form>
+    </div>
+</body>
+</html>

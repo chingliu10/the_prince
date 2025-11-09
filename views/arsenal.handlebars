@@ -138,7 +138,179 @@
 .book-clickable {
     cursor: pointer;
 }
+
+/* ... add these inside your <style> tag ... */
+
+/* --- Fitness Goals Module --- */
+.fitness-goals-list {
+    display: grid;
+    gap: 12px;
+}
+
+.fitness-goal-item {
+    background: var(--coinbase-background);
+    border: 1px solid var(--coinbase-border);
+    border-radius: 10px;
+    padding: 16px;
+}
+
+.fitness-goal-item h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--coinbase-text);
+    margin-bottom: 16px;
+}
+
+.fitness-progress {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.fitness-stat {
+    flex: 1;
+}
+
+.fitness-stat span {
+    display: block;
+    font-size: 0.813rem; /* 13px */
+    color: var(--coinbase-text-secondary);
+    margin-bottom: 4px;
+}
+
+.fitness-stat strong {
+    font-size: 1.5rem; /* 24px */
+    font-weight: 600;
+    color: var(--coinbase-blue);
+    line-height: 1;
+}
+
+.fitness-stat-divider {
+    width: 1px;
+    height: 30px;
+    background: var(--coinbase-border);
+}
+
+/* ... add these inside your <style> tag ... */
+
+.fitness-log-action {
+    margin-top: 20px;
+    border-top: 1px solid var(--coinbase-border);
+    padding-top: 16px;
+}
+
+.fitness-log-action button {
+    width: 100%;
+}
+
+/* ... add these inside your <style> tag ... */
+
+/* --- Goals Module --- */
+.goals-list {
+    display: grid;
+    gap: 12px;
+    max-height: 500px;
+    overflow-y: auto;
+    padding-right: 10px;
+}
+.goal-item {
+    background: var(--coinbase-background);
+    border: 1px solid var(--coinbase-border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.goal-item:hover {
+    border-color: var(--coinbase-blue);
+    box-shadow: 0 2px 8px rgba(0, 82, 255, 0.08);
+}
+.goal-icon {
+    font-size: 1.5rem;
+}
+.goal-info {
+    flex: 1;
+}
+.goal-info h3 {
+    font-size: 0.938rem;
+    font-weight: 600;
+    color: var(--coinbase-text);
+}
+.goal-status {
+    font-weight: 600;
+    font-size: 0.688rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.goal-status.status-pending {
+    color: #9A6E00;
+}
+.goal-status.status-achieved {
+    color: var(--coinbase-success);
+}
+.goal-achieved-icon {
+    width: 24px;
+    height: 24px;
+    background: var(--coinbase-success);
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.75rem;
+}
+
+/* Make 'achieved' goals look completed */
+.goal-item[data-status="achieved"] {
+    background: var(--coinbase-success-light);
+    border-color: var(--coinbase-success);
+}
+.goal-item[data-status="achieved"] .goal-info h3 {
+    text-decoration: line-through;
+    color: var(--coinbase-text-secondary);
+}
 </style>
+<div class="modal-backdrop" id="goal-modal-backdrop" style="display: none;">
+        <div class="modal-content">
+            <h2 id="goal-modal-title">Update Goal Status</h2>
+            <form id="goal-update-form">
+                <input type="hidden" id="modal-goal-id" value="">
+                <div class="form-group">
+                    <label for="modal-goal-status">Status</label>
+                    <select id="modal-goal-status">
+                        <option value="pending">Pending</option>
+                        <option value="achieved">Achieved</option>
+                    </select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="btn-goal-cancel">Cancel</button>
+                    <button type="submit" id="btn-goal-save">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+<div class="modal-backdrop" id="fitness-modal-backdrop" style="display: none;">
+        <div class="modal-content">
+            <h2 id="fitness-modal-title">Log Workout</h2>
+            <form id="fitness-log-form">
+                <input type="hidden" id="modal-exercise-id" value="">
+                
+                <div class="form-group">
+                    <label for="modal-log-reps">Reps Completed</label>
+                    <input type="number" id="modal-log-reps" placeholder="e.g., 20">
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" id="btn-fitness-cancel">Cancel</button>
+                    <button type="submit" id="btn-fitness-save">Save Log</button>
+                </div>
+            </form>
+        </div>
+    </div>
 <div class="modal-backdrop" id="book-modal-backdrop" style="display: none;">
         <div class="modal-content">
             <h2 id="book-modal-title">Update Book Status</h2>
@@ -178,9 +350,9 @@
                 data-status="{{this.status}}"
                 data-progress="{{this.progress_percent}}">
 
-                <div class="project-info">
+               <div class="project-info">
                     <h3>{{this.name}}</h3>
-                    <p>{{this.description}}</p>
+                    <p>Last Updated: {{formatDate this.last_updated}}</p>
                 </div>
                 <div class="project-status">
                     <span>{{this.status}}</span>
@@ -218,19 +390,80 @@
             data-status="{{this.status}}">
             
             <span class="book-status status-{{this.status}}">{{this.status}}</span>
-            <div class="book-info">
-                <h3>{{this.title}}</h3>
-                <p>{{this.author}}</p>
-            </div>
+        <div class="book-info">
+            <h3>{{this.title}}</h3>
+            <p>
+                {{#if (eq this.status "read")}}
+                    Finished: {{formatDate this.date_finished}}
+                {{else}}
+                    {{this.author}}
+                {{/if}}
+            </p>
+        </div>
         </div>
         {{else}}
             <p>No books added yet. Add some via the API.</p>
         {{/each}}
     </div>
 </div>
-    <div class="arsenal-module">
-        <h2>Goals (Coming Soon)</h2>
+<div class="arsenal-module">
+    <h2>Fitness Goals</h2>
+    
+    <div class="fitness-goals-list">
+       {{#each fitnessGoals}}
+    <div class="fitness-goal-item" data-id="{{this.exercise_id}}" data-name="{{this.name}}">
+        <h3>{{this.name}}</h3>
+        <div class="fitness-progress">
+            <div class="fitness-stat">
+                <div class="fitness-stat">
+                <span>Personal Best ({{formatDate this.personal_best_date}})</span>
+                <strong>{{this.personal_best_reps}}</strong>
+                </div>
+            </div>
+            <div class="fitness-stat-divider"></div>
+            <div class="fitness-stat">
+                <span>Goal</span>
+                <strong>{{this.goal_value}} {{this.goal_unit}}</strong>
+            </div>
+        </div>
+        
+        <div class="fitness-log-action">
+            <button class="btn-log-workout">Log Workout</button>
+        </div>
+        </div>
+{{/each}}
+    </div>
+</div>
+<div class="arsenal-module">
+    <h2>Acquisitions & Milestones</h2>
+    
+    <div class="goals-list">
+        {{#each goals}}
+        <div class="goal-item goal-clickable" data-id="{{this.goal_id}}" data-status="{{this.status}}">
+            <span class="goal-icon">{{#if (eq this.type "acquisition")}}💰{{/if}}{{#if (eq this.type "milestone")}}🎯{{/if}}{{#if (eq this.type "travel")}}✈️{{/if}}</span>
+            <div class="goal-info">
+                <h3>{{this.description}}</h3>
+                
+                {{#if (eq this.status "achieved")}}
+                    <span class="goal-status status-achieved">
+                        Achieved: {{formatDate this.date_achieved}}
+                    </span>
+                {{else}}
+                    <span class="goal-status status-pending">
+                        {{this.status}}
+                    </span>
+                {{/if}}
+            </div>
+            {{#if (eq this.status "achieved")}}
+                <span class="goal-achieved-icon">✓</span>
+            {{/if}}
+        </div>
+        {{else}}
+        <p>No goals added yet. Add some via the API.</p>
+        {{/each}}
     </div>
 </div>
 </div>
+</div>
+
 <script src="/js/arsenal.js"></script>
