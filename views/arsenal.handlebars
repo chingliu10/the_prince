@@ -1,6 +1,4 @@
 <style>
-    /* ... add these inside your <style> tag ... */
-
 /* --- Arsenal Page --- */
 .arsenal-grid {
     display: grid;
@@ -63,7 +61,107 @@
     display: block;
     margin-bottom: 8px;
 }
+
+/* ... add these inside your <style> tag ... */
+
+/* --- Book Module --- */
+.book-list {
+    display: grid;
+    gap: 12px;
+}
+
+.book-item {
+    background: var(--coinbase-background);
+    border: 1px solid var(--coinbase-border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.book-status {
+    font-weight: 600;
+    font-size: 0.688rem;
+    padding: 4px 10px;
+    border-radius: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+.book-status.status-read {
+    background: var(--coinbase-success-light);
+    color: var(--coinbase-success);
+}
+.book-status.status-reading {
+    background: var(--coinbase-warning-light);
+    color: #9A6E00;
+}
+.book-status.status-to_read {
+    background: var(--coinbase-border);
+    color: var(--coinbase-text-secondary);
+}
+
+
+.book-info h3 {
+    font-size: 0.938rem; /* 15px */
+    font-weight: 600;
+    color: var(--coinbase-text);
+    line-height: 1.3;
+}
+
+.book-info p {
+    font-size: 0.813rem; /* 13px */
+    color: var(--coinbase-text-secondary);
+}
+
+/* Make book 'read' items look completed */
+.book-item[data-status="read"] {
+    background: var(--coinbase-success-light);
+    border-color: var(--coinbase-success);
+}
+.book-item[data-status="read"] .book-info h3 {
+    text-decoration: line-through;
+    color: var(--coinbase-text-secondary);
+}
+/* ... in main.handlebars <style> ... */
+
+.book-list {
+    display: grid;
+    gap: 12px;
+    max-height: 500px;  /* <-- ADD THIS LINE */
+    overflow-y: auto; /* <-- ADD THIS LINE */
+    padding-right: 10px; /* Optional: to make space for the scrollbar */
+}
+
+.book-clickable {
+    cursor: pointer;
+}
 </style>
+<div class="modal-backdrop" id="book-modal-backdrop" style="display: none;">
+        <div class="modal-content">
+            <h2 id="book-modal-title">Update Book Status</h2>
+            <form id="book-update-form">
+                <input type="hidden" id="modal-book-id" value="">
+                
+                <div class="form-group">
+                    <label for="modal-book-status">Status</label>
+                    <select id="modal-book-status">
+                        <option value="to_read">To Read</option>
+                        <option value="reading">Reading</option>
+                        <option value="read">Read</option>
+                    </select>
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" id="btn-book-cancel">Cancel</button>
+                    <button type="submit" id="btn-book-save">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+<div class="main-content">
 <div class="header">
     <h1>The Arsenal</h1>
     <p class="mission-subtitle">Your long-term goals and projects.</p>
@@ -73,8 +171,13 @@
     <div class="arsenal-module">
         <h2>Projects</h2>
         <div class="project-list">
-            {{#each projects}}
-            <div class="project-item">
+           {{#each projects}}
+            <div class="project-item project-clickable" 
+                data-id="{{this.project_id}}" 
+                data-name="{{this.name}}"
+                data-status="{{this.status}}"
+                data-progress="{{this.progress_percent}}">
+
                 <div class="project-info">
                     <h3>{{this.name}}</h3>
                     <p>{{this.description}}</p>
@@ -87,15 +190,47 @@
                 </div>
             </div>
             {{else}}
-            <p>No projects added yet. Add one via the API.</p>
+                <p>No projects added yet. Add one via the API.</p>
             {{/each}}
         </div>
     </div>
 
     <div class="arsenal-module">
-        <h2>Books (Coming Soon)</h2>
+    <h2>
+        Book Goal ({{bookStats.read}} / {{bookStats.goal}})
+    </h2>
+
+    <div class="progress-item" style="margin-bottom: 20px;">
+        <div class="progress-label">
+            <span>Overall Progress</span>
+            <span>{{bookStats.percent}}%</span>
+        </div>
+        <div class="progress-bar-bg">
+            <div class="progress-bar-fg" style="width: {{bookStats.percent}}%"></div>
+        </div>
     </div>
+
+    <div class="book-list">
+       {{#each books}}
+        <div class="book-item book-clickable" 
+            data-id="{{this.book_id}}" 
+            data-title="{{this.title}}" 
+            data-status="{{this.status}}">
+            
+            <span class="book-status status-{{this.status}}">{{this.status}}</span>
+            <div class="book-info">
+                <h3>{{this.title}}</h3>
+                <p>{{this.author}}</p>
+            </div>
+        </div>
+        {{else}}
+            <p>No books added yet. Add some via the API.</p>
+        {{/each}}
+    </div>
+</div>
     <div class="arsenal-module">
         <h2>Goals (Coming Soon)</h2>
     </div>
 </div>
+</div>
+<script src="/js/arsenal.js"></script>

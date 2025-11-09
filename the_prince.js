@@ -661,6 +661,8 @@ app.get('/api/projects/:user_id', async (req, res) => {
         if (conn) conn.release();
     }
 });
+
+
 /**
  * @route   GET /arsenal
  * @desc    Show the Arsenal page with projects, books, etc.
@@ -669,19 +671,247 @@ app.get('/arsenal', async (req, res) => {
     try {
         const userId = 1; // Hard-code user 1
 
-        // 1. Call your API to get all projects
-        const apiUrl = `http://localhost:${PORT}/api/projects/${userId}`;
-        const response = await axios.get(apiUrl);
-        const projects = response.data;
+        // 1. Set up the API URLs
+        const projectsApiUrl = `http://localhost:${PORT}/api/projects/${userId}`;
+        const booksApiUrl = `http://localhost:${PORT}/api/books/${userId}`; // <-- NEW
 
-        // 2. Render the arsenal page
+        // 2. Call both APIs in parallel
+        const [projectsResponse, booksResponse] = await Promise.all([
+            axios.get(projectsApiUrl),
+            axios.get(booksApiUrl) // <-- NEW
+        ]);
+
+        const projects = projectsResponse.data;
+        const books = booksResponse.data; // <-- NEW
+
+        // 3. Calculate book progress
+        const booksRead = books.filter(book => book.status === 'read').length;
+        const bookGoal = 18; // Your minimum goal
+        const bookProgressPercent = Math.round((booksRead / bookGoal) * 100);
+
+        // 4. Render the arsenal page
         res.render('arsenal', {
-            projects: projects
+            projects: projects,
+            books: books, // <-- Pass the book list
+            bookStats: { // <-- Pass the calculated stats
+                read: booksRead,
+                goal: bookGoal,
+                percent: bookProgressPercent
+            }
         });
 
     } catch (err) {
         console.error("Error loading arsenal page:", err);
         res.status(500).send("Error loading arsenal page.");
+    }
+});
+
+/**
+ * @route   PUT /api/projects/:project_id
+ * @desc    Update a project's status or progress
+ * @body    { "status": "active", "progress_percent": 25 }
+ */
+app.put('/api/projects/:project_id', async (req, res) => {
+    let conn;
+    try {
+        const { project_id } = req.params;
+        const { status, progress_percent } = req.body;
+
+        // 1. Validation
+        if (!status && progress_percent === undefined) {
+            return res.status(400).json({ message: 'Must provide at least a status or progress_percent' });
+        }
+
+        // 2. Build the query dynamically
+        //    This is safer and allows updating one or both fields.
+        let fieldsToUpdate = [];
+        let queryParams = [];
+
+        if (status) {
+            fieldsToUpdate.push('status = ?');
+            queryParams.push(status);
+        }
+        if (progress_percent !== undefined) {
+            fieldsToUpdate.push('progress_percent = ?');
+            queryParams.push(progress_percent);
+        }
+
+        if (fieldsToUpdate.length === 0) {
+             return res.status(400).json({ message: 'No valid fields provided to update' });
+        }
+        
+        queryParams.push(project_id); // Add the project_id for the WHERE clause
+
+        // 3. Get connection and run the UPDATE query
+        conn = await pool.getConnection();
+        const sql = `UPDATE Projects SET ${fieldsToUpdate.join(', ')} WHERE project_id = ?`;
+        
+        const result = await conn.query(sql, queryParams);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: 'Project not found' });
+        }
+
+        res.status(200).json({ message: 'Project updated successfully' });
+
+    } catch (error) {
+        console.error('Error updating project:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+/**
+ * @route   POST /api/books
+ * @desc    Add a new book to the reading list
+ * @body    { "user_id": 1, "title": "...", "author": "...", "status": "to_read" }
+ */
+app.post('/api/books', async (req, res) => {
+    let conn;
+    try {
+        const { user_id, title, author, status } = req.body;
+
+        if (!user_id || !title || !status) {
+            return res.status(400).json({ message: 'user_id, title, and status are required' });
+        }
+
+        conn = await pool.getConnection();
+        const sql = 'INSERT INTO Books (user_id, title, author, status) VALUES (?, ?, ?, ?)';
+        const result = await conn.query(sql, [user_id, title, author || null, status]);
+
+        res.status(201).json({
+            message: 'Book added successfully',
+            bookId: String(result.insertId)
+        });
+
+    } catch (error) {
+        console.error('Error creating book:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+/**
+ * @route   GET /api/books/:user_id
+ * @desc    Get all books for a user
+ * @param   user_id
+ */
+app.get('/api/books/:user_id', async (req, res) => {
+    let conn;
+    try {
+        const { user_id } = req.params;
+
+        conn = await pool.getConnection();
+        // We'll order by status, so "Reading" is at the top
+        const sql = 'SELECT * FROM Books WHERE user_id = ? ORDER BY status ASC, title ASC';
+        const books = await conn.query(sql, [user_id]);
+
+        res.status(200).json(books);
+
+    } catch (error) {
+        console.error('Error fetching books:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+
+/**
+ * @route   POST /api/books/bulk
+ * @desc    Add multiple books to the reading list at once
+ * @body    { "user_id": 1, "books": [ { "title": "...", "author": "..." }, ... ] }
+ */
+app.post('/api/books/bulk', async (req, res) => {
+    let conn;
+    try {
+        const { user_id, books } = req.body;
+
+        if (!user_id || !books || !Array.isArray(books) || books.length === 0) {
+            return res.status(400).json({ message: 'user_id and a non-empty books array are required' });
+        }
+
+        conn = await pool.getConnection();
+        
+        // Start a transaction
+        await conn.beginTransaction(); 
+        
+        const sql = 'INSERT INTO Books (user_id, title, author, status) VALUES (?, ?, ?, ?)';
+        
+        let addedCount = 0;
+        
+        // Loop over the array of books and insert each one
+        for (const book of books) {
+            if (!book.title) {
+                // Skip if a book is missing a title
+                continue; 
+            }
+            
+            await conn.query(sql, [
+                user_id,
+                book.title,
+                book.author || null,
+                book.status || 'to_read' // Default to 'to_read'
+            ]);
+            addedCount++;
+        }
+
+        // Commit all changes at once
+        await conn.commit(); 
+
+        res.status(201).json({
+            message: `Successfully added ${addedCount} books.`
+        });
+
+    } catch (error) {
+        if (conn) await conn.rollback(); // If any book fails, undo all of them
+        console.error('Error in bulk book add:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+/**
+ * @route   PUT /api/books/:book_id
+ * @desc    Update a book's status
+ * @body    { "status": "reading" }
+ */
+app.put('/api/books/:book_id', async (req, res) => {
+    let conn;
+    try {
+        const { book_id } = req.params;
+        const { status } = req.body;
+
+        // 1. Validation
+        if (!status) {
+            return res.status(400).json({ message: 'Status is required' });
+        }
+        // Check for valid status
+        const validStatuses = ['to_read', 'reading', 'read'];
+        if (!validStatuses.includes(status)) {
+            return res.status(400).json({ message: 'Invalid status. Must be to_read, reading, or read.' });
+        }
+
+        // 2. Get connection and run the UPDATE query
+        conn = await pool.getConnection();
+        const sql = `UPDATE Books SET status = ? WHERE book_id = ?`;
+        
+        const result = await conn.query(sql, [status, book_id]);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: 'Book not found' });
+        }
+
+        res.status(200).json({ message: 'Book status updated successfully' });
+
+    } catch (error) {
+        console.error('Error updating book:', error);
+        res.status(500).json({ message: 'Internal server error' });
+    } finally {
+        if (conn) conn.release();
     }
 });
 
