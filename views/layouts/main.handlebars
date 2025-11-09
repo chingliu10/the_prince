@@ -590,6 +590,16 @@
     background: var(--coinbase-blue-light);
     color: white;
 }
+/* This new rule pushes the logout link to the far right */
+.logout-link {
+    margin-left: auto; 
+    color: var(--coinbase-text-secondary);
+    background-color: var(--coinbase-border);
+}
+.logout-link:hover {
+    background-color: #D1D9E0; /* A darker hover */
+    color: var(--coinbase-text);
+}
     </style>
 </head>
 <body>
@@ -600,6 +610,7 @@
     <a href="/mission">Mission</a>
     <a href="/arsenal">Arsenal</a>
     <a href="/finance">Finance</a>
+    <a href="/logout" class="logout-link">Logout</a>
 </nav>
     <div class="modal-backdrop" id="project-modal-backdrop" style="display: none;">
         <div class="modal-content">
